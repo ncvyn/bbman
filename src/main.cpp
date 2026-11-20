@@ -2,6 +2,9 @@
 #include <cstdlib>
 #include <httplib.h>
 #include <iostream>
+#include <lexbor/css/css.h>
+#include <lexbor/html/html.h>
+#include <lexbor/selectors/selectors.h>
 #include <tinyxml2.h>
 
 int main() {
@@ -32,6 +35,7 @@ int main() {
         return eoutln("no entries found");
     }
 
+    lxb_status_t status;
     int entryCount = 0;
 
     while (entry) {
@@ -42,8 +46,9 @@ int main() {
         }
 
         const std::string title = std::string(titleElement->Value());
-        if (!(title.find("due soon") == std::string::npos &&
-              title.find("New Assignment") == std::string::npos)) {
+
+        if (title.find("due soon") == std::string::npos &&
+            title.find("New Assignment") == std::string::npos) {
             entry = entry->NextSiblingElement("entry");
             continue;
         }
@@ -54,8 +59,15 @@ int main() {
             return eoutln("weirdly enough, no content in entry");
         }
 
-        const std::string content = std::string(contentElement->Value());
-        std::cout << content << std::endl;
+        const lxb_char_t* content =
+            reinterpret_cast<const lxb_char_t*>(contentElement->Value());
+
+        lxb_html_document_t* document = lxb_html_document_create();
+        status =
+            lxb_html_document_parse(document, content, sizeof(content) - 1);
+        if (status != LXB_STATUS_OK) {
+            return eoutln("failed to parse HTML content");
+        }
 
         entryCount++;
         entry = entry->NextSiblingElement("entry");
