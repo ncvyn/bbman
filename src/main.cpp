@@ -63,8 +63,8 @@ int main() {
             reinterpret_cast<const lxb_char_t*>(contentElement->Value());
 
         lxb_html_document_t* document = lxb_html_document_create();
-        status =
-            lxb_html_document_parse(document, content, sizeof(content) - 1);
+        status = lxb_html_document_parse(document, content,
+                                         strlen(contentElement->Value()));
         if (status != LXB_STATUS_OK) {
             return eoutln("failed to parse HTML content");
         }
