@@ -34,7 +34,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(lexbor)
 
-add_executable(bbman src/main.cpp src/eoutln.cpp)
+add_executable(bbman src/main.cpp src/eoutln.cpp src/feed.cpp)
 
 target_compile_definitions(bbman PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
 
@@ -44,3 +44,15 @@ target_link_libraries(bbman PRIVATE
     tinyxml2::tinyxml2
     lexbor_static
 )
+
+enable_testing()
+
+add_executable(bbman_tests tests/test_feed.cpp src/feed.cpp)
+target_include_directories(bbman_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+target_link_libraries(bbman_tests PRIVATE
+    tinyxml2::tinyxml2
+    lexbor_static
+)
+
+add_test(NAME feed COMMAND bbman_tests)

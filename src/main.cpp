@@ -1,11 +1,11 @@
 #include "eoutln.h"
+#include "feed.h"
+
 #include <cstdlib>
+
 #include <httplib.h>
 #include <iostream>
-#include <lexbor/css/css.h>
-#include <lexbor/html/html.h>
-#include <lexbor/selectors/selectors.h>
-#include <tinyxml2.h>
+#include <string>
 
 int main() {
     // The feed identifier, obtained from https://kill-the-newsletter.com.
@@ -23,58 +23,13 @@ int main() {
         return eoutln("status code " + std::to_string(res->status));
     }
 
-    tinyxml2::XMLDocument doc;
-    tinyxml2::XMLError xmlError = doc.Parse(res->body.c_str());
-    if (xmlError != tinyxml2::XML_SUCCESS) {
-        return eoutln(tinyxml2::XMLDocument::ErrorIDToName(xmlError));
+    FeedResult result = process_feed(res->body);
+    if (!result.error.empty()) {
+        return eoutln(result.error);
     }
 
-    tinyxml2::XMLElement* entry =
-        doc.FirstChildElement("feed")->FirstChildElement("entry");
-    if (!entry) {
-        return eoutln("no entries found");
-    }
-
-    lxb_status_t status;
-    int entryCount = 0;
-
-    while (entry) {
-        const tinyxml2::XMLText* titleElement =
-            entry->FirstChildElement("title")->FirstChild()->ToText();
-        if (!titleElement) {
-            return eoutln("weirdly enough, no title in entry");
-        }
-
-        const std::string title = std::string(titleElement->Value());
-
-        if (title.find("due soon") == std::string::npos &&
-            title.find("New Assignment") == std::string::npos) {
-            entry = entry->NextSiblingElement("entry");
-            continue;
-        }
-
-        const tinyxml2::XMLText* contentElement =
-            entry->FirstChildElement("content")->FirstChild()->ToText();
-        if (!contentElement) {
-            return eoutln("weirdly enough, no content in entry");
-        }
-
-        const lxb_char_t* content =
-            reinterpret_cast<const lxb_char_t*>(contentElement->Value());
-
-        lxb_html_document_t* document = lxb_html_document_create();
-        status = lxb_html_document_parse(document, content,
-                                         strlen(contentElement->Value()));
-        if (status != LXB_STATUS_OK) {
-            return eoutln("failed to parse HTML content");
-        }
-
-        entryCount++;
-        entry = entry->NextSiblingElement("entry");
-    }
-
-    std::cout << "Found " << entryCount
-              << (entryCount == 1 ? " entry" : " entries") << std::endl;
+    std::cout << "Found " << result.count
+              << (result.count == 1 ? " entry" : " entries") << std::endl;
 
     return 0;
 }
