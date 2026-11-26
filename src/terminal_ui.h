@@ -6,6 +6,9 @@
 #include <string>
 #include <string_view>
 
+// Clears the terminal (ANSI erase-display + cursor home) and flushes `out`.
+void clear_terminal(std::ostream& out);
+
 // Opens a URL in the user's default browser; returns true on success.
 using UrlOpener = bool (*)(std::string_view);
 

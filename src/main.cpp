@@ -42,6 +42,8 @@ std::string prompt_feed_id() {
     const char* env_id = std::getenv("KTN_FEED_ID");
     std::string default_id = env_id ? trim(env_id) : "";
 
+    clear_terminal(std::cout);
+
     if (default_id.empty()) {
         std::cout << "KTN feed ID (from kill-the-newsletter.com): "
                   << std::flush;

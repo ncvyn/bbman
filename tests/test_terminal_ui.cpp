@@ -38,6 +38,9 @@ static size_t count_of(const std::string& haystack, const std::string& needle) {
     return count;
 }
 
+// ANSI erase-display + cursor-home sequence emitted by clear_terminal.
+static const std::string kClear = "\x1b[2J\x1b[H";
+
 static std::string run(const std::vector<Activity>& activities,
                        const std::string& script) {
     g_opened.clear();
@@ -113,11 +116,17 @@ int main() {
     }
 
     {
-        // q is invalid inside the submenu; only main-view q exits.
+        // q is invalid inside the submenu; only main-view q exits. The
+        // reprompt clears and redraws silently.
         std::vector<Activity> activities = {make_activity("due soon", "text")};
         std::string out = run(activities, "1\nq\nx\nq\n");
-        check(contains(out, "Invalid input: \"q\". Enter v, o, g, or x."),
-              "q rejected in submenu", out);
+        check(!contains(out, "Invalid input:"), "submenu q silently ignored",
+              out);
+        check(count_of(out, "Enter v, o, g, or x: ") == 2,
+              "submenu reprompts after invalid choice",
+              std::to_string(count_of(out, "Enter v, o, g, or x: ")));
+        check(count_of(out, kClear) == 4, "submenu clears before each prompt",
+              std::to_string(count_of(out, kClear)));
         check(count_of(out, "Matching activities:") == 2,
               "submenu q does not exit", out);
     }
@@ -125,14 +134,19 @@ int main() {
     {
         // 30 with three activities is rejected and re-prompted.
         std::vector<Activity> activities = {
-            make_activity("due soon 1", "a"), make_activity("due soon 2", "b"),
+            make_activity("due soon 1", "a"),
+            make_activity("due soon 2", "Second activity text"),
             make_activity("New Assignment 3", "c"),
         };
         std::string out = run(activities, "30\n2\nv\nx\nq\n");
-        check(contains(out, "Invalid input: \"30\". Enter a number between 1 "
-                            "and 3, or q."),
-              "out-of-range 30 rejected", out);
-        check(contains(out, "b"), "valid selection works after rejection", out);
+        check(!contains(out, "Invalid input:"), "out-of-range 30 silently ignored",
+              out);
+        check(out.compare(0, kClear.size(), kClear) == 0,
+              "first screen begins with a clear", out);
+        check(count_of(out, kClear) == 5, "main list clears before each prompt",
+              std::to_string(count_of(out, kClear)));
+        check(contains(out, "Second activity text"),
+              "valid selection works after rejection", out);
     }
 
     {
@@ -141,28 +155,29 @@ int main() {
         };
         std::string out = run(
             activities, "abc\n1x\n0\n-1\nQ\n \n999999999999999999999\n1\nx\nq\n");
-        check(contains(out, "Invalid input: \"abc\""), "letters rejected", out);
-        check(contains(out, "Invalid input: \"1x\""),
-              "trailing characters rejected", out);
-        check(contains(out, "Invalid input: \"0\""), "zero rejected", out);
-        check(contains(out, "Invalid input: \"-1\""), "negative rejected", out);
-        check(contains(out, "Invalid input: \"Q\""), "uppercase Q rejected",
+        check(!contains(out, "Invalid input:"), "invalid main choices silent",
               out);
-        check(contains(out, "Invalid input: \"999999999999999999999\""),
-              "overflow rejected", out);
-        check(count_of(out, "Invalid input:") == 7, "seven rejections",
-              std::to_string(count_of(out, "Invalid input:")));
-        check(contains(out, "Invalid input: \"\""),
-              "blank line rejected", out);
+        check(count_of(out, "Enter an activity number, or q to quit: ") == 9,
+              "nine prompts for seven invalid and two valid inputs",
+              std::to_string(
+                  count_of(out, "Enter an activity number, or q to quit: ")));
+        check(count_of(out, kClear) == 10, "main list redrawn for every prompt",
+              std::to_string(count_of(out, kClear)));
+        check(contains(out, "due soon 1\n[v] view text"),
+              "valid selection works after rejections", out);
     }
 
     {
         std::vector<Activity> activities;
-        std::string out = run(activities, "1\nv\nq\n");
+        std::string out = run(activities, "1\nzz\nq\n");
         check(contains(out, "  (none)"), "empty list shows none matched", out);
-        check(contains(out, "Invalid input: \"1\". No activities matched; "
-                            "enter q to quit."),
-              "empty list accepts only q", out);
+        check(!contains(out, "Invalid input:"), "empty-list invalid silent",
+              out);
+        check(count_of(out, "  (none)") == 3,
+              "empty list redrawn before each reprompt",
+              std::to_string(count_of(out, "  (none)")));
+        check(count_of(out, kClear) == 3, "empty list clears before each prompt",
+              std::to_string(count_of(out, kClear)));
         check(!contains(out, "Enter an activity number"),
               "empty list has no number prompt", out);
     }
