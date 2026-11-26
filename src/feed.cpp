@@ -1,4 +1,5 @@
 #include "feed.h"
+#include "text.h"
 
 #include <cstring>
 
@@ -59,7 +60,7 @@ bool is_block_tag(lxb_tag_id_t tag) {
 }
 
 bool is_http_url(const std::string& value) {
-    return value.rfind("http://", 0) == 0 || value.rfind("https://", 0) == 0;
+    return value.starts_with("http://") || value.starts_with("https://");
 }
 
 // Accumulates rendered text: runs of whitespace collapse to one space,
@@ -124,7 +125,8 @@ void collect_node(lxb_dom_node_t* node, TextCollector& collector,
                 size_t href_len = 0;
                 const lxb_char_t* href = lxb_dom_element_get_attribute(
                     lxb_dom_interface_element(child),
-                    reinterpret_cast<const lxb_char_t*>("href"), 4, &href_len);
+                    reinterpret_cast<const lxb_char_t*>("href"),
+                    sizeof("href") - 1, &href_len);
                 if (href) {
                     std::string value(reinterpret_cast<const char*>(href),
                                       href_len);
@@ -141,31 +143,15 @@ void collect_node(lxb_dom_node_t* node, TextCollector& collector,
     }
 }
 
-std::string trim(const std::string& value) {
-    size_t begin = 0;
-    size_t end = value.size();
-    while (begin < end &&
-           (value[begin] == ' ' || value[begin] == '\t' ||
-            value[begin] == '\n' || value[begin] == '\r')) {
-        ++begin;
-    }
-    while (end > begin &&
-           (value[end - 1] == ' ' || value[end - 1] == '\t' ||
-            value[end - 1] == '\n' || value[end - 1] == '\r')) {
-        --end;
-    }
-    return value.substr(begin, end - begin);
-}
-
 }  // namespace
 
 FeedResult process_feed(const std::string& body) {
     FeedResult result;
 
     tinyxml2::XMLDocument doc;
-    tinyxml2::XMLError xmlError = doc.Parse(body.c_str());
-    if (xmlError != tinyxml2::XML_SUCCESS) {
-        result.error = tinyxml2::XMLDocument::ErrorIDToName(xmlError);
+    tinyxml2::XMLError xml_error = doc.Parse(body.c_str());
+    if (xml_error != tinyxml2::XML_SUCCESS) {
+        result.error = tinyxml2::XMLDocument::ErrorIDToName(xml_error);
         return result;
     }
 
@@ -182,34 +168,35 @@ FeedResult process_feed(const std::string& body) {
     }
 
     while (entry) {
-        const tinyxml2::XMLElement* titleElement = entry->FirstChildElement("title");
-        const tinyxml2::XMLText* titleText =
-            titleElement && titleElement->FirstChild()
-                ? titleElement->FirstChild()->ToText()
+        const tinyxml2::XMLElement* title_element =
+            entry->FirstChildElement("title");
+        const tinyxml2::XMLText* title_text =
+            title_element && title_element->FirstChild()
+                ? title_element->FirstChild()->ToText()
                 : nullptr;
-        if (!titleText) {
+        if (!title_text) {
             result.error = "weirdly enough, no title in entry";
             return result;
         }
 
-        if (!title_matches(titleText->Value())) {
+        if (!title_matches(title_text->Value())) {
             entry = entry->NextSiblingElement("entry");
             continue;
         }
 
-        const tinyxml2::XMLElement* contentElement =
+        const tinyxml2::XMLElement* content_element =
             entry->FirstChildElement("content");
-        const tinyxml2::XMLText* contentText =
-            contentElement && contentElement->FirstChild()
-                ? contentElement->FirstChild()->ToText()
+        const tinyxml2::XMLText* content_text =
+            content_element && content_element->FirstChild()
+                ? content_element->FirstChild()->ToText()
                 : nullptr;
-        if (!contentText) {
+        if (!content_text) {
             result.error = "weirdly enough, no content in entry";
             return result;
         }
 
         Activity activity;
-        activity.title = titleText->Value();
+        activity.title = title_text->Value();
 
         lxb_html_document_t* document = lxb_html_document_create();
         if (!document) {
@@ -219,8 +206,8 @@ FeedResult process_feed(const std::string& body) {
 
         lxb_status_t status = lxb_html_document_parse(
             document,
-            reinterpret_cast<const lxb_char_t*>(contentText->Value()),
-            std::strlen(contentText->Value()));
+            reinterpret_cast<const lxb_char_t*>(content_text->Value()),
+            std::strlen(content_text->Value()));
         if (status != LXB_STATUS_OK) {
             lxb_html_document_destroy(document);
             result.error = "failed to parse HTML content";

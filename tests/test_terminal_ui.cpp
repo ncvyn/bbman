@@ -1,3 +1,4 @@
+#include "calendar.h"
 #include "terminal_ui.h"
 
 #include <cstdio>

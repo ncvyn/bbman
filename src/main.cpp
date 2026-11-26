@@ -1,6 +1,6 @@
-#include "eoutln.h"
 #include "feed.h"
 #include "terminal_ui.h"
+#include "text.h"
 
 #include <cstdlib>
 #include <httplib.h>
@@ -19,22 +19,6 @@ extern char** environ;
 #endif
 
 namespace {
-
-std::string trim(const std::string& value) {
-    size_t begin = 0;
-    size_t end = value.size();
-    while (begin < end &&
-           (value[begin] == ' ' || value[begin] == '\t' ||
-            value[begin] == '\n' || value[begin] == '\r')) {
-        ++begin;
-    }
-    while (end > begin &&
-           (value[end - 1] == ' ' || value[end - 1] == '\t' ||
-            value[end - 1] == '\n' || value[end - 1] == '\r')) {
-        --end;
-    }
-    return value.substr(begin, end - begin);
-}
 
 // Prompts for the feed ID on every run, offering a nonempty KTN_FEED_ID
 // environment value as the default. An empty line accepts the default.
@@ -62,6 +46,8 @@ std::string prompt_feed_id() {
 
 bool open_in_browser(std::string_view url) {
 #ifdef _WIN32
+    // ShellExecuteW returns a value > 32 on success (Win32 documentation).
+    constexpr intptr_t kShellExecuteOkMin = 32;
     int wide_length = MultiByteToWideChar(CP_UTF8, 0, url.data(),
                                           static_cast<int>(url.size()),
                                           nullptr, 0);
@@ -73,7 +59,7 @@ bool open_in_browser(std::string_view url) {
                         wide.data(), wide_length);
     HINSTANCE result = ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr,
                                      nullptr, SW_SHOWNORMAL);
-    return reinterpret_cast<intptr_t>(result) > 32;
+    return reinterpret_cast<intptr_t>(result) > kShellExecuteOkMin;
 #else
     std::string url_copy(url);
     pid_t pid = 0;
@@ -89,6 +75,11 @@ bool open_in_browser(std::string_view url) {
 #endif
 }
 
+int eoutln(std::string_view msg) {
+    std::cerr << "error! " << msg << std::endl;
+    return 1;
+}
+
 }  // namespace
 
 int main() {
@@ -102,7 +93,7 @@ int main() {
     if (!res) {
         return eoutln(httplib::to_string(res.error()));
     }
-    if (res->status != 200) {
+    if (res->status != httplib::StatusCode::OK_200) {
         return eoutln("status code " + std::to_string(res->status));
     }
 

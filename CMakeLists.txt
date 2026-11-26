@@ -34,7 +34,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(lexbor)
 
-add_executable(bbman src/main.cpp src/eoutln.cpp src/feed.cpp src/terminal_ui.cpp)
+add_executable(bbman src/main.cpp src/feed.cpp src/terminal_ui.cpp src/calendar.cpp)
 
 target_compile_definitions(bbman PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
 
@@ -61,7 +61,7 @@ target_link_libraries(bbman_tests PRIVATE
 add_test(NAME feed COMMAND bbman_tests)
 
 add_executable(bbman_terminal_ui_tests tests/test_terminal_ui.cpp
-                                     src/terminal_ui.cpp)
+                                     src/terminal_ui.cpp src/calendar.cpp)
 target_include_directories(bbman_terminal_ui_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
