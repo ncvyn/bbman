@@ -34,7 +34,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(lexbor)
 
-add_executable(bbman src/main.cpp src/eoutln.cpp src/feed.cpp)
+add_executable(bbman src/main.cpp src/eoutln.cpp src/feed.cpp src/terminal_ui.cpp)
 
 target_compile_definitions(bbman PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
 
@@ -44,6 +44,9 @@ target_link_libraries(bbman PRIVATE
     tinyxml2::tinyxml2
     lexbor_static
 )
+if(WIN32)
+    target_link_libraries(bbman PRIVATE shell32)
+endif()
 
 enable_testing()
 
@@ -56,3 +59,10 @@ target_link_libraries(bbman_tests PRIVATE
 )
 
 add_test(NAME feed COMMAND bbman_tests)
+
+add_executable(bbman_terminal_ui_tests tests/test_terminal_ui.cpp
+                                     src/terminal_ui.cpp)
+target_include_directories(bbman_terminal_ui_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+add_test(NAME terminal_ui COMMAND bbman_terminal_ui_tests)
