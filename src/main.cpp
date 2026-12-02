@@ -10,6 +10,10 @@
 
 #ifdef _WIN32
 #include <windows.h>
+
+#ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
+#define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
+#endif
 #else
 #include <spawn.h>
 #include <sys/wait.h>
@@ -19,6 +23,49 @@ extern char** environ;
 #endif
 
 namespace {
+
+#ifdef _WIN32
+// Switches the console to UTF-8 so non-ASCII titles and text render, and
+// enables ANSI escape handling for clear_terminal. Restores both on
+// destruction so the console is left as found. Calls fail harmlessly when
+// stdout is redirected or the console cannot comply.
+class ConsoleSetup {
+  public:
+    ConsoleSetup()
+        : output_cp_(GetConsoleOutputCP()), input_cp_(GetConsoleCP()) {
+        SetConsoleOutputCP(CP_UTF8);
+        SetConsoleCP(CP_UTF8);
+        HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+        if (out != INVALID_HANDLE_VALUE && GetConsoleMode(out, &mode_)) {
+            has_mode_ = true;
+            SetConsoleMode(out, mode_ | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        }
+    }
+
+    ~ConsoleSetup() {
+        std::cout.flush();
+        std::cerr.flush();
+        if (has_mode_) {
+            HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+            if (out != INVALID_HANDLE_VALUE) {
+                SetConsoleMode(out, mode_);
+            }
+        }
+        if (output_cp_ != 0) {
+            SetConsoleOutputCP(output_cp_);
+        }
+        if (input_cp_ != 0) {
+            SetConsoleCP(input_cp_);
+        }
+    }
+
+  private:
+    UINT output_cp_;
+    UINT input_cp_;
+    DWORD mode_ = 0;
+    bool has_mode_ = false;
+};
+#endif
 
 // Prompts for the feed ID on every run, offering a nonempty KTN_FEED_ID
 // environment value as the default. An empty line accepts the default.
@@ -83,6 +130,9 @@ int eoutln(std::string_view msg) {
 }  // namespace
 
 int main() {
+#ifdef _WIN32
+    ConsoleSetup console;
+#endif
     std::string feed_id = prompt_feed_id();
     if (feed_id.empty()) {
         return eoutln("no feed ID given");
