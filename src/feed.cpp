@@ -2,6 +2,7 @@
 #include "text.h"
 
 #include <cstring>
+#include <string_view>
 
 #include <lexbor/dom/interfaces/element.h>
 #include <lexbor/dom/interfaces/text.h>
@@ -61,6 +62,44 @@ bool is_block_tag(lxb_tag_id_t tag) {
 
 bool is_http_url(const std::string& value) {
     return value.starts_with("http://") || value.starts_with("https://");
+}
+
+// Removes `line` when it is the final line of `text`; the separating newline
+// goes with it. Returns true when the line was removed.
+bool remove_trailing_line(std::string& text, std::string_view line) {
+    if (text.size() < line.size()) {
+        return false;
+    }
+    size_t start = text.size() - line.size();
+    if (text.compare(start, line.size(), line) != 0) {
+        return false;
+    }
+    if (start != 0 && text[start - 1] != '\n') {
+        return false;
+    }
+    text.resize(start);
+    if (!text.empty() && text.back() == '\n') {
+        text.pop_back();
+    }
+    return true;
+}
+
+// Drops the boilerplate Blackboard appends to notification emails and the
+// footer Kill the Newsletter appends to feed entries. Only trailing lines are
+// removed so matching words in the message body survive.
+void strip_mail_footer(std::string& text) {
+    remove_trailing_line(text, "Kill the Newsletter! feed settings");
+
+    bool blackboard_footer = false;
+    for (std::string_view line :
+         {"Manage your notification settings",
+          "Want to change how you receive these emails?",
+          "Email brought to you by"}) {
+        blackboard_footer |= remove_trailing_line(text, line);
+    }
+    if (blackboard_footer) {
+        remove_trailing_line(text, "View");
+    }
 }
 
 // Accumulates rendered text: runs of whitespace collapse to one space,
@@ -220,6 +259,7 @@ FeedResult process_feed(const std::string& body) {
         lxb_html_document_destroy(document);
 
         activity.text = trim(collector.out);
+        strip_mail_footer(activity.text);
         result.activities.push_back(std::move(activity));
         entry = entry->NextSiblingElement("entry");
     }

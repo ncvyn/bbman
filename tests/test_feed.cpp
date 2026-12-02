@@ -147,6 +147,43 @@ int main() {
     }
 
     {
+        // Blackboard's notification footer and Kill the Newsletter's feed
+        // footer are boilerplate, not content.
+        Activity want;
+        want.title = "due soon";
+        want.text = "Final Assessment\nDue Friday, December 4, 2026";
+        want.browser_url = "https://example.com/hw1";
+        expect_activity(
+            "strips email and newsletter footers",
+            "<feed><entry><title>due soon</title><content type=\"html\">"
+            "&lt;p&gt;Final Assessment&lt;/p&gt;"
+            "&lt;p&gt;Due Friday, December 4, 2026&lt;/p&gt;"
+            "&lt;div&gt;&lt;a href=\"https://example.com/hw1\"&gt;View&lt;/a&gt;"
+            "&lt;/div&gt;"
+            "&lt;p&gt;Email brought to you by&lt;/p&gt;"
+            "&lt;p&gt;Want to change how you receive these emails?&lt;/p&gt;"
+            "&lt;p&gt;Manage your notification settings&lt;/p&gt;"
+            "&lt;hr /&gt;&lt;p&gt;&lt;small&gt;"
+            "&lt;a href=\"https://kill-the-newsletter.com/feeds/x\"&gt;"
+            "Kill the Newsletter! feed settings&lt;/a&gt;"
+            "&lt;/small&gt;&lt;/p&gt;"
+            "</content></entry></feed>",
+            want);
+    }
+
+    {
+        // A body that merely ends with "View" is not footer text.
+        Activity want;
+        want.title = "due soon";
+        want.text = "Click View";
+        expect_activity("keeps a View line without footer context",
+                        "<feed><entry><title>due soon</title>"
+                        "<content type=\"html\">&lt;p&gt;Click View&lt;/p&gt;"
+                        "</content></entry></feed>",
+                        want);
+    }
+
+    {
         // No absolute HTTP(S) link: still viewable, empty browser_url.
         Activity want;
         want.title = "Quiz due soon";
